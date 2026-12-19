@@ -375,7 +375,24 @@ def select_patient(driver, patient_id):
     driver.execute_script("arguments[0].click();", person_button)
 
     time.sleep(delay_short)
-    person_by_id = find_element('choose person by ID', driver, By.XPATH, f'//div[text()="{patient_id}"]')
+    patient_id = str(patient_id).lstrip('0')  # the site shows IDs without leading zeros
+    person_by_id = optional_find_element('choose person by ID', driver, By.XPATH, f'//button[.//span[text()="{patient_id}"]]')
+
+    if person_by_id is None:
+        # textContent, not .text: the menu stays closed, and .text is empty for hidden elements
+        id_spans = driver.find_elements(By.CSS_SELECTOR, '[class*="ImpersonationButton__subtext"]')
+        available_ids = [span.get_attribute('textContent').strip() for span in id_spans]
+
+        error_msg = f"Could not find patient ID '{patient_id}'."
+        if available_ids:
+            error_msg += f" Available IDs: {', '.join(available_ids)}"
+        else:
+            error_msg += " Could not find the available IDs."
+
+        send_telegram_message(error_msg, disable_notification=True)
+        logger.error(error_msg)
+        raise ValueError(error_msg)
+
     driver.execute_script("arguments[0].click();", person_by_id)
 
 
@@ -409,7 +426,7 @@ def select_doctor_appointment(driver, doctor_name):
     delay_long = config['delay_secs_long']
     time.sleep(delay_long)
     
-    doctor_box = optional_find_element('choose by doctor name', driver, By.XPATH, f"//div[@role='listitem' and .//a[contains(text(), '{doctor_name}')]]")
+    doctor_box = optional_find_element('choose by doctor name', driver, By.XPATH, f"//div[@role='link' and .//a[contains(text(), '{doctor_name}')]]")
     
     if doctor_box is None:
         # Get all available doctor names to show in error message
