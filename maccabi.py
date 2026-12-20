@@ -96,7 +96,11 @@ def send_telegram_message(message: str, chat_id: str = None, api_key: str = None
     })
     url = f'https://api.telegram.org/bot{api_key}/sendMessage'
 
-    response = requests.post(url, data=data, headers=headers, proxies=None, verify=False)
+    try:
+        response = requests.post(url, data=data, headers=headers, proxies=None, verify=False)
+    except requests.RequestException as e:
+        # The bot token is in the URL, and requests puts the URL in its error message
+        raise RuntimeError(f'Telegram send failed: {str(e).replace(api_key, "<redacted>")}') from None
     return response
 
 # =============================================================================
@@ -318,6 +322,8 @@ def create_driver(headless=False):
     chrome_options = webdriver.ChromeOptions()
     if headless:
         chrome_options.add_argument('--headless')
+        # Headless defaults to 800x600, which gets the site's mobile layout (no time-slot panel)
+        chrome_options.add_argument('--window-size=1920,1080')
 
     driver = webdriver.Chrome(
         service=Service(ChromeDriverManager().install()),
